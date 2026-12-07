@@ -188,7 +188,7 @@ def render(src):
     return src.read_text().replace("{{HOME}}", str(HOME))
 
 
-def toml_blocks(text):
+def toml_blocks(text, src):
     """Split TOML text into (table path, block text) pairs, one per [table]."""
     blocks, current = [], []
     for line in text.splitlines(keepends=True):
@@ -206,7 +206,10 @@ def toml_blocks(text):
         if not first.startswith("["):
             # Appended at the end of a file, a top-level key would land in its last table.
             sys.exit("toml files in this repo may only hold [tables], not top-level keys")
-        data, path = tomllib.loads(block), []
+        try:
+            data, path = tomllib.loads(block), []
+        except tomllib.TOMLDecodeError as e:
+            sys.exit(f"{rel(src)} is not valid TOML: {e}")
         while isinstance(data, dict) and len(data) == 1:
             key = next(iter(data))
             path.append(key)
@@ -226,8 +229,10 @@ def has_table(live, path):
 
 
 def missing_tables(src, dest):
+    """Blocks of the repo file whose table the live file lacks. Raises TOMLDecodeError
+    only for the live file; a broken repo file exits with its own message."""
     live = tomllib.loads(dest.read_text())
-    return [block for path, block in toml_blocks(render(src)) if not has_table(live, path)]
+    return [block for path, block in toml_blocks(render(src), src) if not has_table(live, path)]
 
 
 def toml_state(src, dest):

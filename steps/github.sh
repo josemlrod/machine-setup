@@ -23,7 +23,7 @@ step_github() {
   # ~/.config/git/config, which links to the repo. The config step creates it.
   if git config --global --get-regexp '^credential\..*helper$' >/dev/null 2>&1; then
     ok "git credential helper"
-  elif [[ ! -e $HOME/.gitconfig ]]; then
+  elif [[ ! -e $HOME/.gitconfig && $DRY_RUN != 1 ]]; then
     fail "$HOME/.gitconfig is missing, so gh auth setup-git would write into the repo. Run ./install.sh config first"
   else
     run gh auth setup-git
