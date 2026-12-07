@@ -19,9 +19,12 @@ step_github() {
     fi
   done
 
-  # `git config --global` writes to ~/.gitconfig, which the config step creates, not the repo.
+  # `git config --global` writes to ~/.gitconfig only if it exists; otherwise to
+  # ~/.config/git/config, which links to the repo. The config step creates it.
   if git config --global --get-regexp '^credential\..*helper$' >/dev/null 2>&1; then
     ok "git credential helper"
+  elif [[ ! -e $HOME/.gitconfig ]]; then
+    fail "$HOME/.gitconfig is missing, so gh auth setup-git would write into the repo. Run ./install.sh config first"
   else
     run gh auth setup-git
   fi

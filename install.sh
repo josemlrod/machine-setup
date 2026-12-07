@@ -108,6 +108,6 @@ if [[ $OS != macos ]] && ! tailscale status >/dev/null 2>&1; then
   info "- Sign in to Tailscale with SSH on: sudo tailscale up --ssh"
 fi
 info "- Open Herdr, then add this machine in the Herdr phone app (over Tailscale)"
-info "- Open T3 Code once and sign in to your agents there"
+info "- Open T3 Code and sign in to your agents. For the T3 phone app, turn on T3 Connect in Settings > Sharing & access, then sign in to the same account on the phone"
 [[ $(basename "$(login_shell)") == zsh ]] && [[ $(basename "${SHELL:-}") != zsh ]] && info "- Log out and back in to start using zsh"
 ((${#failed[@]} == 0))

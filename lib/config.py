@@ -235,7 +235,10 @@ def toml_state(src, dest):
         return "missing"
     if tomllib is None:
         return "unknown (needs Python 3.11)"
-    return "differs" if missing_tables(src, dest) else "ok"
+    try:
+        return "differs" if missing_tables(src, dest) else "ok"
+    except tomllib.TOMLDecodeError:
+        return "invalid"
 
 
 def apply_toml(src, dest):
@@ -246,7 +249,11 @@ def apply_toml(src, dest):
     if tomllib is None:
         say("skip", f"{rel(dest)}: checking it needs Python 3.11 or newer")
         return
-    missing = missing_tables(src, dest)
+    try:
+        missing = missing_tables(src, dest)
+    except tomllib.TOMLDecodeError as e:
+        say("skip", f"{rel(dest)} is not valid TOML ({e}); add the tables from {rel(src)} by hand")
+        return
     if not missing:
         say("ok", rel(dest))
         return

@@ -1,4 +1,5 @@
-# Tailscale, with Tailscale SSH, so the Herdr and T3 Code phone apps can reach this machine.
+# Tailscale, with Tailscale SSH, so the Herdr phone app can reach this machine. The T3 Code
+# phone app connects through T3 Connect instead, which you turn on by hand (see install.sh).
 
 step_remote() {
   os_remote

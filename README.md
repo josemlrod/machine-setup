@@ -49,7 +49,7 @@ If a step fails, the others still run, and the summary names the failed steps to
 | `agents` | OpenCode (v2), Claude Code, Codex, Antigravity (`agy`), then `agents/install.py` (review gate, my skills, hooks), then the skills in `skills.txt`. |
 | `t3` | The `t3` CLI. |
 | `herdr` | The Herdr desktop app and herdr-core (`hc`). |
-| `remote` | Turns on `tailscaled` and Tailscale SSH, so the Herdr and T3 Code phone apps can reach the machine over your tailnet. `sshd` stays off: its defaults accept passwords on every network, and Tailscale SSH answers only on the tailnet and needs no keys. |
+| `remote` | Turns on `tailscaled` and Tailscale SSH, so the Herdr phone app can reach the machine over your tailnet. `sshd` stays off: its defaults accept passwords on every network, and Tailscale SSH answers only on the tailnet and needs no keys. The T3 Code phone app doesn't use SSH. It connects through T3 Connect, which needs a sign-in, so the closing list tells you to turn it on. |
 
 ## Config files
 

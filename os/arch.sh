@@ -3,7 +3,7 @@
 # Each OS file defines the same functions:
 #   os_packages       install the OS's own package lists
 #   os_packages_status
-#   os_remote         turn on what phones and other machines connect through
+#   os_remote         turn on what the Herdr phone app and other machines connect through
 #   os_remote_status
 export BREW_PREFIX=/home/linuxbrew/.linuxbrew
 
@@ -56,7 +56,7 @@ os_packages_status() {
   done
 }
 
-# The phone apps reach this machine over Tailscale. SSH goes through Tailscale SSH,
+# The Herdr phone app reaches this machine over SSH. SSH goes through Tailscale SSH,
 # not sshd: sshd's defaults accept passwords on every network, and Tailscale SSH
 # only answers on the tailnet and needs no keys. sshd stays off.
 tailscale_ssh_on() {
