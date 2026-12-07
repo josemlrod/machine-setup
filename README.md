@@ -4,7 +4,7 @@ One script that installs my coding tools and links my config on a new machine. I
 
 ## New machine
 
-Omarchy ships `gh`. The repo is private, so sign in before cloning:
+Omarchy ships `gh`. Signing in first lets you clone the repo even while it's private, and the `github` step needs it anyway:
 
 ```sh
 gh auth login
