@@ -1,0 +1,22 @@
+{
+  "defaultModelSelection": {
+    "instanceId": "claudeAgent",
+    "model": "claude-opus-5-5",
+    "options": [
+      {
+        "id": "effort",
+        "value": "high"
+      }
+    ]
+  },
+  "projectSettingsFolded": true,
+  "idleCompaction": "onReturn",
+  "defaultThreadEnvMode": "worktree",
+  "providerInstances": {
+    "antigravity": {
+      "driver": "antigravity",
+      "displayName": "Antigravity",
+      "enabled": true
+    }
+  }
+}

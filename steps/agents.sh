@@ -1,0 +1,53 @@
+# Coding agents, the review setup in agents/, and third-party skills.
+SKILL_AGENTS=(claude-code opencode codex)
+
+step_agents() {
+  if have opencode; then ok "opencode"; else
+    run_installer OpenCode https://opencode.ai/v2/install bash --no-modify-path
+  fi
+  if have claude; then ok "claude"; else
+    run_installer "Claude Code" https://claude.ai/install.sh bash
+  fi
+  if have codex; then ok "codex"; else
+    CODEX_NON_INTERACTIVE=1 run_installer Codex https://chatgpt.com/codex/install.sh sh
+  fi
+  if have agy; then ok "agy"; else
+    run_installer Antigravity https://antigravity.google/cli/install.sh bash
+  fi
+
+  needs python3 npx || return "$NEEDS_RC"
+  local args=()
+  [[ $DRY_RUN == 1 ]] && args+=(--dry-run)
+  python3 "$REPO/agents/install.py" "${args[@]}"
+
+  local source skills skill missing gone=()
+  while read -r source skills; do
+    missing=()
+    for skill in $skills; do
+      if [[ -e $HOME/.agents/skills/$skill ]]; then ok "skill $skill"; else missing+=("$skill"); fi
+    done
+    if ((${#missing[@]})); then
+      # </dev/null: npx reads stdin, which would swallow the rest of skills.txt.
+      run npx -y skills add "$source" -g -y --skill "${missing[@]}" --agent "${SKILL_AGENTS[@]}" </dev/null
+      [[ $DRY_RUN == 1 ]] && continue
+      for skill in "${missing[@]}"; do
+        [[ -e $HOME/.agents/skills/$skill ]] || gone+=("$source/$skill")
+      done
+    fi
+  done < <(read_list "$REPO/skills.txt")
+  if ((${#gone[@]})); then
+    fail "these skills didn't install, maybe renamed upstream; update skills.txt: ${gone[*]}"
+  fi
+}
+
+status_agents() {
+  local cmd source skills skill
+  for cmd in opencode claude codex agy; do
+    if have "$cmd"; then ok "$cmd"; else warn "$cmd missing"; fi
+  done
+  while read -r source skills; do
+    for skill in $skills; do
+      [[ -e $HOME/.agents/skills/$skill ]] || warn "skill $skill missing"
+    done
+  done < <(read_list "$REPO/skills.txt")
+}

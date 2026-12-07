@@ -1,0 +1,150 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+usage() {
+	cat <<'EOF'
+Usage:
+  gh-dash-pr-review-cleanup --repo <owner/repo> --pr <number> [--apply]
+  gh-dash-pr-review-cleanup --all [--apply] [--min-age-days <days>]
+
+Cleanup is a dry run unless --apply is supplied. Reviews are retained while
+their PR is open, their Herdr tab exists, or they are younger than seven days.
+EOF
+}
+
+apply=false
+all=false
+repo_filter=""
+pr_filter=""
+min_age_days=7
+
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+		--repo)
+			[[ $# -ge 2 ]] || { usage >&2; exit 2; }
+			repo_filter=$2
+			shift 2
+			;;
+		--pr)
+			[[ $# -ge 2 ]] || { usage >&2; exit 2; }
+			pr_filter=$2
+			shift 2
+			;;
+		--all)
+			all=true
+			shift
+			;;
+		--apply)
+			apply=true
+			shift
+			;;
+		--min-age-days)
+			[[ $# -ge 2 ]] || { usage >&2; exit 2; }
+			min_age_days=$2
+			shift 2
+			;;
+		-h|--help)
+			usage
+			exit 0
+			;;
+		*)
+			usage >&2
+			exit 2
+			;;
+	esac
+done
+
+[[ $min_age_days =~ ^[0-9]+$ ]] || { printf 'min-age-days must be numeric\n' >&2; exit 2; }
+[[ $pr_filter =~ ^[0-9]*$ ]] || { printf 'PR number must be numeric\n' >&2; exit 2; }
+
+if [[ $all == false && ( -z $repo_filter || -z $pr_filter ) ]]; then
+	usage >&2
+	exit 2
+fi
+
+state_dir="$HOME/.local/state/gh-dash/reviews"
+review_root="$HOME/.local/share/gh-dash/reviews"
+now=$(date +%s)
+min_age_seconds=$((min_age_days * 86400))
+matched=0
+
+[[ -d $state_dir ]] || {
+	printf 'No recorded gh-dash review worktrees.\n'
+	exit 0
+}
+
+shopt -s nullglob
+for state_file in "$state_dir"/*.json; do
+	repo_path=$(jq -r '.repo_path // empty' "$state_file")
+	repo_slug=$(jq -r '.repo_slug // empty' "$state_file")
+	pr_number=$(jq -r '.pr_number // empty' "$state_file")
+	branch=$(jq -r '.branch // empty' "$state_file")
+	worktree_path=$(jq -r '.worktree_path // empty' "$state_file")
+	tab_id=$(jq -r '.tab_id // empty' "$state_file")
+	created_at=$(jq -r '.created_at // 0' "$state_file")
+
+	[[ $all == true || ( $repo_slug == "$repo_filter" && $pr_number == "$pr_filter" ) ]] || continue
+	matched=$((matched + 1))
+
+	if [[ ! -d $worktree_path ]]; then
+		printf 'STALE   %s#%s  worktree is already absent\n' "$repo_slug" "$pr_number"
+		$apply && rm -f "$state_file"
+		continue
+	fi
+
+	case "$worktree_path/" in
+		"$review_root/"*) ;;
+		*) printf 'KEEP    %s#%s  path is outside the review root\n' "$repo_slug" "$pr_number"; continue ;;
+	esac
+
+	if [[ ! $branch =~ ^review/pr-([0-9]+)-[0-9a-f]{8}$ || ${BASH_REMATCH[1]} != "$pr_number" ]]; then
+		printf 'KEEP    %s#%s  branch does not match the reserved review pattern\n' "$repo_slug" "$pr_number"
+		continue
+	fi
+
+	actual_branch=$(git -C "$worktree_path" branch --show-current 2>/dev/null || true)
+	if [[ $actual_branch != "$branch" ]]; then
+		printf 'KEEP    %s#%s  checkout branch changed to %s\n' "$repo_slug" "$pr_number" "${actual_branch:-detached}"
+		continue
+	fi
+
+	if [[ -n $tab_id ]] && herdr tab get "$tab_id" >/dev/null 2>&1; then
+		printf 'KEEP    %s#%s  Herdr tab is still open\n' "$repo_slug" "$pr_number"
+		continue
+	fi
+	if ! herdr status server >/dev/null 2>&1; then
+		printf 'KEEP    %s#%s  could not verify Herdr tab state\n' "$repo_slug" "$pr_number"
+		continue
+	fi
+
+	age=$((now - created_at))
+	if ((age < min_age_seconds)); then
+		printf 'KEEP    %s#%s  younger than %s days\n' "$repo_slug" "$pr_number" "$min_age_days"
+		continue
+	fi
+
+	pr_state=$(gh pr view "$pr_number" --repo "$repo_slug" --json state,mergedAt \
+		--jq 'if .mergedAt then "MERGED" else .state end' 2>/dev/null || true)
+	if [[ -z $pr_state ]]; then
+		printf 'KEEP    %s#%s  could not determine PR state\n' "$repo_slug" "$pr_number"
+		continue
+	fi
+	if [[ $pr_state == "OPEN" ]]; then
+		printf 'KEEP    %s#%s  PR is open\n' "$repo_slug" "$pr_number"
+		continue
+	fi
+
+	if [[ $apply == false ]]; then
+		printf 'REMOVE  %s#%s  %s and at least %s days old\n' "$repo_slug" "$pr_number" "$pr_state" "$min_age_days"
+		continue
+	fi
+
+	printf 'REMOVE  %s#%s  %s\n' "$repo_slug" "$pr_number" "$pr_state"
+	wt -C "$repo_path" -y remove --force --force-delete --foreground "$branch"
+	rm -f "$state_file"
+done
+
+if ((matched == 0)); then
+	printf 'No matching gh-dash review worktrees.\n'
+fi

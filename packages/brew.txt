@@ -1,0 +1,22 @@
+# Homebrew formulas for every OS. One per line: formula, then the command it
+# provides when the names differ. A formula is skipped when its command is
+# already on PATH, whoever installed it (Omarchy ships several of these).
+zoxide
+fzf
+fd
+ripgrep          rg
+bat
+jq
+worktrunk        wt
+gh
+lazygit
+yazi
+neovim           nvim
+tree-sitter-cli  tree-sitter
+node
+pnpm
+yarn
+flyctl
+stripe-cli       stripe
+biome
+tuicr

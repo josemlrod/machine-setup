@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+usage() {
+	cat <<'EOF'
+Usage: gh-dash-issue-implement start <owner/repo> <issue-number>
+
+Create an isolated WorkTrunk checkout for an issue and open a focused Herdr tab
+containing an autonomous Cursor agent that implements it and opens a draft PR.
+EOF
+}
+
+die() {
+	printf 'gh-dash-issue-implement: %s\n' "$*" >&2
+	exit 1
+}
+
+require_command() {
+	command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"
+}
+
+resolve_repo_path() {
+	local repo_slug=$1
+	local repo_name=${repo_slug##*/}
+	local candidate candidate_slug root
+	local -a roots
+
+	IFS=: read -r -a roots <<<"${GH_DASH_REPO_ROOTS:-$HOME/dev:$HOME/work}"
+	for root in "${roots[@]}"; do
+		for candidate in "$root/$repo_name" "$root/$repo_slug"; do
+			[[ -d $candidate ]] || continue
+			git -C "$candidate" rev-parse --show-toplevel >/dev/null 2>&1 || continue
+			candidate_slug=$(cd "$candidate" && gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null) || continue
+			if [[ $candidate_slug == "$repo_slug" ]]; then
+				git -C "$candidate" rev-parse --show-toplevel
+				return 0
+			fi
+		done
+	done
+	return 1
+}
+
+if [[ ${1:-} == "--help" || ${1:-} == "-h" ]]; then
+	usage
+	exit 0
+fi
+
+[[ $# -eq 3 && $1 == "start" ]] || {
+	usage >&2
+	exit 2
+}
+
+for command_name in git gh wt jq herdr agent; do
+	require_command "$command_name"
+done
+
+repo_slug=$2
+issue_number=$3
+
+[[ $issue_number =~ ^[0-9]+$ ]] || die "issue number must be numeric"
+[[ $repo_slug == */* ]] || die "repository must use owner/name format"
+repo_path=$(resolve_repo_path "$repo_slug") || \
+	die "could not find $repo_slug under ${GH_DASH_REPO_ROOTS:-$HOME/dev:$HOME/work}"
+issue_json=$(gh issue view "$issue_number" --repo "$repo_slug" --json title,state) || \
+	die "could not resolve issue #$issue_number in $repo_slug"
+[[ $(jq -r .state <<<"$issue_json") == "OPEN" ]] || die "issue #$issue_number is not open"
+issue_title=$(jq -r .title <<<"$issue_json")
+default_branch=$(gh repo view "$repo_slug" --json defaultBranchRef --jq .defaultBranchRef.name) || \
+	die "could not resolve the default branch for $repo_slug"
+git -C "$repo_path" fetch --quiet origin "$default_branch" || \
+	die "could not fetch origin/$default_branch"
+
+slug=$(LC_ALL=C printf '%s' "$issue_title" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | cut -c1-48)
+slug=${slug#-}
+slug=${slug%-}
+[[ -n $slug ]] || slug=work
+issue_branch="issue/${issue_number}-${slug}"
+issue_root="$HOME/.local/share/gh-dash/issues"
+state_dir="$HOME/.local/state/gh-dash/issues"
+state_name=${repo_slug//\//--}--issue-${issue_number}.json
+state_file="$state_dir/$state_name"
+worktree_path_config='worktree-path="~/.local/share/gh-dash/issues/{{ owner }}/{{ repo }}/{{ branch | sanitize }}"'
+
+mkdir -p "$state_dir"
+
+if [[ -f $state_file ]]; then
+	existing_tab=$(jq -r '.tab_id // empty' "$state_file")
+	if [[ -n $existing_tab ]] && herdr tab get "$existing_tab" >/dev/null 2>&1; then
+		if [[ $(jq -r '.ready // false' "$state_file") == "true" ]]; then
+			herdr tab focus "$existing_tab" >/dev/null
+			exit 0
+		fi
+		die "an earlier issue startup is incomplete in Herdr tab $existing_tab; close that tab and retry"
+	fi
+	rm -f "$state_file"
+fi
+
+if git -C "$repo_path" show-ref --verify --quiet "refs/heads/$issue_branch"; then
+	wt --config-set "$worktree_path_config" -C "$repo_path" -y switch \
+		"$issue_branch" --no-cd --format=json >/dev/null
+else
+	wt --config-set "$worktree_path_config" -C "$repo_path" -y switch \
+		--create "$issue_branch" --base "origin/$default_branch" --no-cd --format=json >/dev/null
+fi
+
+worktree_path=$(wt --config-set list.json-schema=2 -C "$repo_path" list --format=json | \
+	jq -r --arg branch "$issue_branch" '.items[] | select(.branch == $branch) | .worktree.path // empty')
+[[ -n $worktree_path && -d $worktree_path ]] || die "WorkTrunk did not report a checkout for $issue_branch"
+
+case "$worktree_path/" in
+	"$issue_root/"*) ;;
+	*) die "refusing issue worktree outside $issue_root: $worktree_path" ;;
+esac
+
+wt -C "$worktree_path" step copy-ignored --format=json >/dev/null
+wt -C "$worktree_path" config state vars set gh-dash-issue=true >/dev/null
+wt -C "$worktree_path" config state vars set "gh-dash-issue-number=$issue_number" >/dev/null
+
+created=$(herdr tab create \
+	--cwd "$worktree_path" \
+	--label "$repo_slug#$issue_number" \
+	--focus)
+tab_id=$(printf '%s\n' "$created" | jq -r '.result.tab.tab_id')
+agent_pane=$(printf '%s\n' "$created" | jq -r '.result.root_pane.pane_id')
+agent_name=$(printf 'issue-%s' "$agent_pane" | tr '[:upper:]:/' '[:lower:]--')
+
+jq -n \
+	--arg repo_path "$repo_path" \
+	--arg repo_slug "$repo_slug" \
+	--argjson issue_number "$issue_number" \
+	--arg issue_title "$issue_title" \
+	--arg default_branch "$default_branch" \
+	--arg branch "$issue_branch" \
+	--arg worktree_path "$worktree_path" \
+	--arg tab_id "$tab_id" \
+	--argjson created_at "$(date +%s)" \
+	'{repo_path: $repo_path, repo_slug: $repo_slug, issue_number: $issue_number, issue_title: $issue_title, default_branch: $default_branch, branch: $branch, worktree_path: $worktree_path, tab_id: $tab_id, created_at: $created_at, ready: false}' \
+	>"$state_file"
+
+agent_command=(
+	herdr agent start "$agent_name"
+	--kind cursor
+	--pane "$agent_pane"
+	--
+	--model composer-2.5
+	--force
+	--trust
+)
+agent_started=false
+for _ in {1..20}; do
+	if agent_output=$("${agent_command[@]}" 2>&1); then
+		agent_started=true
+		break
+	fi
+	if ! jq -e '.error.code == "agent_pane_busy"' <<<"$agent_output" >/dev/null 2>&1; then
+		printf '%s\n' "$agent_output" >&2
+		exit 1
+	fi
+	sleep 0.1
+done
+if [[ $agent_started != true ]]; then
+	printf '%s\n' "$agent_output" >&2
+	exit 1
+fi
+
+prompt="Implement GitHub issue #$issue_number in $repo_slug. You are already in an isolated worktree on branch $issue_branch, based on the latest origin/$default_branch. Start by reading the complete issue with 'gh issue view $issue_number --repo $repo_slug --comments', then inspect the repository instructions and relevant surrounding code. Implement the smallest complete solution that satisfies the issue, including directly relevant tests. Run the relevant tests, linters, and type checks, and resolve failures caused by your changes. Review the final diff for correctness and unintended changes. When implementation is complete, commit the changes with a concise message, push this branch to origin, and create a draft GitHub PR targeting $default_branch. Use a concise PR title and body that summarize the solution and report the checks actually run; include 'Fixes #$issue_number' in the body. If an open PR already exists for this branch, update it and ensure it remains a draft instead of creating a duplicate. Do not claim a check passed unless you ran it successfully. Continue autonomously unless credentials, missing requirements, or an external dependency block progress."
+herdr agent prompt "$agent_name" "$prompt" >/dev/null
+
+ready_state="$state_file.ready"
+jq '.ready = true' "$state_file" >"$ready_state"
+mv "$ready_state" "$state_file"

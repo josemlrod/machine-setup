@@ -1,0 +1,14 @@
+# pacman packages. `pacman -S --needed` skips the ones already installed.
+base-devel
+git
+curl
+unzip
+zsh
+lsof
+python
+ghostty
+ttf-0xproto-nerd
+ttf-hack-nerd
+ttf-cascadia-code-nerd
+openssh
+tailscale

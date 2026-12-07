@@ -1,0 +1,5 @@
+# Shared git settings, linked to ~/.config/git/config. Machine-specific settings,
+# such as the credential helper that `gh auth setup-git` writes, go in ~/.gitconfig.
+[user]
+	name = josemlrod
+	email = mrjosemlrod@gmail.com

@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+usage() {
+	cat <<'EOF'
+Usage: gh-dash-pr-review start <owner/repo> <pr-number>
+
+Create an isolated WorkTrunk checkout for a pull request and open a background
+Herdr tab containing tuicr and an autonomous OpenCode reviewer.
+EOF
+}
+
+die() {
+	printf 'gh-dash-pr-review: %s\n' "$*" >&2
+	exit 1
+}
+
+require_command() {
+	command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"
+}
+
+resolve_repo_path() {
+	local repo_slug=$1
+	local repo_name=${repo_slug##*/}
+	local candidate candidate_slug root
+	local -a roots
+
+	IFS=: read -r -a roots <<<"${GH_DASH_REPO_ROOTS:-$HOME/dev:$HOME/work}"
+	for root in "${roots[@]}"; do
+		for candidate in "$root/$repo_name" "$root/$repo_slug"; do
+			[[ -d $candidate ]] || continue
+			git -C "$candidate" rev-parse --show-toplevel >/dev/null 2>&1 || continue
+			candidate_slug=$(cd "$candidate" && gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null) || continue
+			if [[ $candidate_slug == "$repo_slug" ]]; then
+				git -C "$candidate" rev-parse --show-toplevel
+				return 0
+			fi
+		done
+	done
+	return 1
+}
+
+if [[ ${1:-} == "--help" || ${1:-} == "-h" ]]; then
+	usage
+	exit 0
+fi
+
+[[ $# -eq 3 && $1 == "start" ]] || {
+	usage >&2
+	exit 2
+}
+
+for command_name in git gh wt jq herdr tuicr opencode; do
+	require_command "$command_name"
+done
+
+repo_slug=$2
+pr_number=$3
+
+[[ $pr_number =~ ^[0-9]+$ ]] || die "PR number must be numeric"
+[[ $repo_slug == */* ]] || die "repository must use owner/name format"
+repo_path=$(resolve_repo_path "$repo_slug") || \
+	die "could not find $repo_slug under ${GH_DASH_REPO_ROOTS:-$HOME/dev:$HOME/work}"
+head_sha=$(gh pr view "$pr_number" --repo "$repo_slug" --json headRefOid --jq .headRefOid) || \
+	die "could not resolve PR #$pr_number in $repo_slug"
+git -C "$repo_path" fetch --quiet origin "refs/pull/$pr_number/head" || \
+	die "could not fetch PR #$pr_number from $repo_slug"
+short_sha=${head_sha:0:8}
+review_branch="review/pr-${pr_number}-${short_sha}"
+review_root="$HOME/.local/share/gh-dash/reviews"
+state_dir="$HOME/.local/state/gh-dash/reviews"
+state_name=${repo_slug//\//--}--pr-${pr_number}-${short_sha}.json
+state_file="$state_dir/$state_name"
+worktree_path_config='worktree-path="~/.local/share/gh-dash/reviews/{{ owner }}/{{ repo }}/{{ branch | sanitize }}"'
+
+mkdir -p "$state_dir"
+
+if [[ -f $state_file ]]; then
+	existing_tab=$(jq -r '.tab_id // empty' "$state_file")
+	if [[ -n $existing_tab ]] && herdr tab get "$existing_tab" >/dev/null 2>&1; then
+		if [[ $(jq -r '.ready // false' "$state_file") == "true" ]]; then
+			herdr tab focus "$existing_tab" >/dev/null
+			exit 0
+		fi
+		die "an earlier review startup is incomplete in Herdr tab $existing_tab; close that tab and retry"
+	fi
+	rm -f "$state_file"
+fi
+
+if git -C "$repo_path" show-ref --verify --quiet "refs/heads/$review_branch"; then
+	wt --config-set "$worktree_path_config" -C "$repo_path" -y switch \
+		"$review_branch" --no-cd --format=json >/dev/null
+else
+	wt --config-set "$worktree_path_config" -C "$repo_path" -y switch \
+		--create "$review_branch" --base "$head_sha" --no-cd --format=json >/dev/null
+fi
+
+worktree_path=$(wt --config-set list.json-schema=2 -C "$repo_path" list --format=json | \
+	jq -r --arg branch "$review_branch" '.items[] | select(.branch == $branch) | .worktree.path // empty')
+[[ -n $worktree_path && -d $worktree_path ]] || die "WorkTrunk did not report a checkout for $review_branch"
+
+case "$worktree_path/" in
+	"$review_root/"*) ;;
+	*) die "refusing review worktree outside $review_root: $worktree_path" ;;
+esac
+
+wt -C "$worktree_path" step copy-ignored --format=json >/dev/null
+wt -C "$worktree_path" config state vars set gh-dash-review=true >/dev/null
+wt -C "$worktree_path" config state vars set "gh-dash-pr=$pr_number" >/dev/null
+
+created=$(herdr tab create \
+	--cwd "$worktree_path" \
+	--label "$repo_slug#$pr_number@$short_sha" \
+	--no-focus)
+tab_id=$(printf '%s\n' "$created" | jq -r '.result.tab.tab_id')
+tuicr_pane=$(printf '%s\n' "$created" | jq -r '.result.root_pane.pane_id')
+
+split=$(herdr pane split "$tuicr_pane" \
+	--direction right \
+	--ratio 0.5 \
+	--cwd "$worktree_path" \
+	--no-focus)
+agent_pane=$(printf '%s\n' "$split" | jq -r '.result.pane.pane_id')
+agent_name=$(printf 'prreview-%s' "$agent_pane" | tr '[:upper:]:/' '[:lower:]--')
+
+jq -n \
+	--arg repo_path "$repo_path" \
+	--arg repo_slug "$repo_slug" \
+	--argjson pr_number "$pr_number" \
+	--arg head_sha "$head_sha" \
+	--arg branch "$review_branch" \
+	--arg worktree_path "$worktree_path" \
+	--arg tab_id "$tab_id" \
+	--argjson created_at "$(date +%s)" \
+	'{repo_path: $repo_path, repo_slug: $repo_slug, pr_number: $pr_number, head_sha: $head_sha, branch: $branch, worktree_path: $worktree_path, tab_id: $tab_id, created_at: $created_at, ready: false}' \
+	>"$state_file"
+
+herdr pane run "$tuicr_pane" tuicr pr "$pr_number" >/dev/null
+agent_command=(
+	herdr agent start "$agent_name"
+	--kind opencode
+	--pane "$agent_pane"
+	--
+	--agent pr-reviewer
+	--model opencode/gpt-5.6-sol
+	--auto
+)
+agent_started=false
+for _ in {1..20}; do
+	if agent_output=$("${agent_command[@]}" 2>&1); then
+		agent_started=true
+		break
+	fi
+	if ! jq -e '.error.code == "agent_pane_busy"' <<<"$agent_output" >/dev/null 2>&1; then
+		printf '%s\n' "$agent_output" >&2
+		exit 1
+	fi
+	sleep 0.1
+done
+if [[ $agent_started != true ]]; then
+	printf '%s\n' "$agent_output" >&2
+	exit 1
+fi
+
+prompt="Review GitHub PR #$pr_number in $repo_slug. The current checkout is an isolated worktree at the exact PR head $head_sha. Inspect the complete change and surrounding code, run the relevant tests, linters, and type checks, and prioritize correctness bugs, security issues, behavioral regressions, and missing tests. Always make sure you're maximizing the code coverage per line of test code you're writting. Simplicity, and readability are also priority when reviewing the code. Do not modify source files, push, submit a review, or change the PR. Wait until 'tuicr review list --repo $repo_slug' reports the matching active PR session, then add every actionable finding to that session with precise file and line anchors using 'tuicr review add' and username 'OpenCode Reviewer'. Keep all comments as local tuicr drafts. If there are no actionable findings, report that only in your final response."
+herdr agent prompt "$agent_name" "$prompt" >/dev/null
+
+ready_state="$state_file.ready"
+jq '.ready = true' "$state_file" >"$ready_state"
+mv "$ready_state" "$state_file"

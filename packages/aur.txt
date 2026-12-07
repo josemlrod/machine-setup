@@ -1,0 +1,2 @@
+# AUR packages, installed with yay (Omarchy ships it).
+t3code-bin

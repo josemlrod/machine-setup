@@ -1,0 +1,43 @@
+# Where each config file goes. One line per file:
+#
+#   mode   os     repo path   home path
+#
+# mode
+#   link   symlink the home path to the repo file. Editing either edits the repo.
+#   merge  JSON file that apps or installers also write to. Copy the repo's keys
+#          into the live file and keep every other key. `./install.sh capture`
+#          copies the live values of those keys back into the repo.
+#   toml   TOML file that the app also writes to. If the file is missing, write
+#          the repo's version. If it exists, add any table it lacks. {{HOME}} in
+#          the repo file becomes the home folder.
+# os       all, linux, or macos
+
+link   all    config/zsh/.zshrc                         ~/.zshrc
+link   all    config/zsh/.zshenv                        ~/.zshenv
+link   all    config/git/config                         ~/.config/git/config
+link   all    config/ghostty/config.ghostty             ~/.config/ghostty/config.ghostty
+link   all    config/gh-dash/config.yml                 ~/.config/gh-dash/config.yml
+link   all    config/worktrunk/config.toml              ~/.config/worktrunk/config.toml
+link   all    bin/gh-dash-issue-implement               ~/.local/bin/gh-dash-issue-implement
+link   all    bin/gh-dash-pr-review                     ~/.local/bin/gh-dash-pr-review
+link   all    bin/gh-dash-pr-review-cleanup             ~/.local/bin/gh-dash-pr-review-cleanup
+
+merge  all    config/opencode/opencode.json             ~/.config/opencode/opencode.json
+merge  all    config/opencode/cli.json                  ~/.config/opencode/cli.json
+link   all    config/opencode/agents/comment-sicko.md   ~/.config/opencode/agents/comment-sicko.md
+link   all    config/opencode/agents/pr-reviewer.md     ~/.config/opencode/agents/pr-reviewer.md
+link   all    config/opencode/themes/catppuccin-transparent.json  ~/.config/opencode/themes/catppuccin-transparent.json
+
+merge  all    config/claude/settings.json               ~/.claude/settings.json
+toml   all    config/codex/config.toml                  ~/.codex/config.toml
+link   all    config/codex/agents/comment-sicko.toml    ~/.codex/agents/comment-sicko.toml
+
+merge  all    config/t3/settings.json                   ~/.t3/userdata/settings.json
+merge  all    config/t3/client-settings.json            ~/.t3/userdata/client-settings.json
+merge  all    config/t3/keybindings.json                ~/.t3/userdata/keybindings.json
+
+merge  all    config/herdr-app/settings.json            ~/.config/herdr-app/settings.json
+link   all    config/herdr-app/themes/catppuccin.json   ~/.config/herdr-app/themes/catppuccin.json
+link   all    config/herdr-app/themes/atom-one-dark.json  ~/.config/herdr-app/themes/atom-one-dark.json
+
+link   macos  config/rex/init.lua                       ~/.config/rex/init.lua

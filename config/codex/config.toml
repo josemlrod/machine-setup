@@ -1,0 +1,5 @@
+[projects."{{HOME}}"]
+trust_level = "trusted"
+
+[features]
+hooks = true
