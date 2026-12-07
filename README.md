@@ -40,7 +40,7 @@ If a step fails, the others still run, and the summary names the failed steps to
 
 | Step | What it sets up |
 | --- | --- |
-| `packages` | pacman packages from `packages/arch.txt` (zsh, Ghostty, Nerd Fonts, the ssh client, tailscale), AUR packages from `packages/aur.txt` (T3 Code desktop), Homebrew, and the formulas in `packages/brew.txt`. Builds `yay` first if it's missing. |
+| `packages` | pacman packages from `packages/arch.txt` (zsh, Ghostty, Nerd Fonts, the ssh client, tailscale), AUR packages from `packages/aur.txt` (T3 Code desktop, Helium), Homebrew, and the formulas in `packages/brew.txt`. Builds `yay` first if it's missing. |
 | `shell` | oh-my-zsh, and zsh as the login shell. |
 | `config` | Every entry in the `links` file. |
 | `languages` | bun and rustup from their installers, `vercel` with pnpm. node, pnpm and yarn come from brew. |
@@ -78,7 +78,7 @@ Third-party installers like to append `PATH` lines to `~/.zshrc`. Since that fil
 
 The steps for Homebrew formulas, installers, links, agents, nvim, GitHub, T3 Code and Herdr already run on macOS. `os/macos.sh` still needs:
 
-- a cask list (Ghostty, T3 Code, Rex, fonts) for `os_packages`
+- a cask list (Ghostty, T3 Code, Helium as `helium-browser`, Rex, fonts) for `os_packages`
 - Rex appearance settings: run `config/rex/defaults.sh` with Rex closed. After changing Rex's appearance, run `config/rex/save-defaults.sh` and commit. Rex keeps these in macOS preferences, so the link to `init.lua` doesn't cover them.
 
 The script runs on macOS's bash 3.2, so stay away from bash 4 features (associative arrays, `mapfile`, `${var,,}`). Under `set -u`, bash 3.2 also treats an empty array as unbound, so only expand `"${arr[@]}"` when the array can't be empty.

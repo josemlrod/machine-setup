@@ -9,7 +9,7 @@ os_packages() {
   else
     run xcode-select --install
   fi
-  warn "macOS casks (Ghostty, T3 Code, fonts, Rex) are not listed yet; install them by hand"
+  warn "macOS casks (Ghostty, T3 Code, Helium, fonts, Rex) are not listed yet; install them by hand"
 }
 
 os_packages_status() {
