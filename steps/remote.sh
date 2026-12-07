@@ -1,4 +1,4 @@
-# SSH and Tailscale, so the Herdr and T3 Code phone apps can reach this machine.
+# Tailscale, with Tailscale SSH, so the Herdr and T3 Code phone apps can reach this machine.
 
 step_remote() {
   os_remote

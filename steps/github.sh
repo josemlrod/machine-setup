@@ -19,7 +19,7 @@ step_github() {
     fi
   done
 
-  # `git config --global` writes to ~/.gitconfig, which is per machine, not the repo.
+  # `git config --global` writes to ~/.gitconfig, which the config step creates, not the repo.
   if git config --global --get-regexp '^credential\..*helper$' >/dev/null 2>&1; then
     ok "git credential helper"
   else

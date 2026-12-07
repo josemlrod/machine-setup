@@ -16,9 +16,12 @@ step_agents() {
   fi
 
   needs python3 npx || return "$NEEDS_RC"
-  local args=()
-  [[ $DRY_RUN == 1 ]] && args+=(--dry-run)
-  python3 "$REPO/agents/install.py" "${args[@]}"
+  # No "${args[@]}" here: bash 3.2 (macOS) treats an empty array as unbound under set -u.
+  if [[ $DRY_RUN == 1 ]]; then
+    python3 "$REPO/agents/install.py" --dry-run
+  else
+    python3 "$REPO/agents/install.py"
+  fi
 
   local source skills skill missing gone=()
   while read -r source skills; do

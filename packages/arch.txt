@@ -10,5 +10,5 @@ ghostty
 ttf-0xproto-nerd
 ttf-hack-nerd
 ttf-cascadia-code-nerd
-openssh
+openssh          # the ssh client; sshd stays off (see os_remote)
 tailscale

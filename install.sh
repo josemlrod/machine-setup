@@ -105,7 +105,7 @@ gh auth status >/dev/null 2>&1 || info "- Sign in to GitHub: gh auth login, then
 compgen -G "$HOME/.ssh/id_*.pub" >/dev/null || info "- Make an SSH key and add it to GitHub: ssh-keygen -t ed25519 && gh ssh-key add ~/.ssh/id_ed25519.pub"
 info "- Sign in to each agent: claude, codex, opencode (then /connect), agy"
 if [[ $OS != macos ]] && ! tailscale status >/dev/null 2>&1; then
-  info "- Sign in to Tailscale: sudo tailscale up"
+  info "- Sign in to Tailscale with SSH on: sudo tailscale up --ssh"
 fi
 info "- Open Herdr, then add this machine in the Herdr phone app (over Tailscale)"
 info "- Open T3 Code once and sign in to your agents there"

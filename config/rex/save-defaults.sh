@@ -48,7 +48,7 @@ done
   echo 'set -euo pipefail'
   echo 'domain="${REX_DEFAULTS_DOMAIN:-com.superlogical.rex}"'
   echo
-  printf '%s\n' "${lines[@]}"
+  printf '%s\n' ${lines[@]+"${lines[@]}"}  # bash 3.2 treats an empty array as unbound under set -u
 } > "$out"
 chmod +x "$out"
 echo "wrote ${#lines[@]} settings to $out"

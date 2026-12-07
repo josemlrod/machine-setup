@@ -14,7 +14,7 @@ cd ~/dev/machine-setup
 ./install.sh
 ```
 
-It asks for your password for `sudo` (pacman, systemd) and for `chsh`. At the end it prints what's left to do by hand: signing in to each agent, Tailscale and an SSH key.
+It asks for your password for `sudo` (pacman, systemd) and for `chsh`. At the end it prints what's left to do by hand: signing in to each agent and to Tailscale, and making an SSH key for GitHub.
 
 ## Commands
 
@@ -40,7 +40,7 @@ If a step fails, the others still run, and the summary names the failed steps to
 
 | Step | What it sets up |
 | --- | --- |
-| `packages` | pacman packages from `packages/arch.txt` (zsh, Ghostty, Nerd Fonts, openssh, tailscale), AUR packages from `packages/aur.txt` (T3 Code desktop), Homebrew, and the formulas in `packages/brew.txt`. Builds `yay` first if it's missing. |
+| `packages` | pacman packages from `packages/arch.txt` (zsh, Ghostty, Nerd Fonts, the ssh client, tailscale), AUR packages from `packages/aur.txt` (T3 Code desktop), Homebrew, and the formulas in `packages/brew.txt`. Builds `yay` first if it's missing. |
 | `shell` | oh-my-zsh, and zsh as the login shell. |
 | `config` | Every entry in the `links` file. |
 | `languages` | bun and rustup from their installers, `vercel` with pnpm. node, pnpm and yarn come from brew. |
@@ -49,7 +49,7 @@ If a step fails, the others still run, and the summary names the failed steps to
 | `agents` | OpenCode (v2), Claude Code, Codex, Antigravity (`agy`), then `agents/install.py` (review gate, my skills, hooks), then the skills in `skills.txt`. |
 | `t3` | The `t3` CLI. |
 | `herdr` | The Herdr desktop app and herdr-core (`hc`). |
-| `remote` | Turns on `sshd` and `tailscaled`, so the Herdr and T3 Code phone apps can reach the machine. |
+| `remote` | Turns on `tailscaled` and Tailscale SSH, so the Herdr and T3 Code phone apps can reach the machine over your tailnet. `sshd` stays off: its defaults accept passwords on every network, and Tailscale SSH answers only on the tailnet and needs no keys. |
 
 ## Config files
 
@@ -59,7 +59,7 @@ The `links` file lists every config file, where it goes, and how it gets there. 
 - `merge` is for JSON files that apps or installers also write: Claude Code's `settings.json`, OpenCode's `opencode.json`, T3 Code and Herdr settings. The repo file holds only the keys I care about. The script sets those keys in the live file and keeps every other key, such as hooks that `agents/install.py`, Herdr or Rex add with machine-specific paths. After changing one of those settings in the app, run `./install.sh capture` to copy the new values into the repo, then commit.
 - `toml` is for Codex's `config.toml`, which Codex also writes to. The script adds any table the live file lacks, and `{{HOME}}` becomes the home folder.
 
-The shared git config goes to `~/.config/git/config`, not `~/.gitconfig`. `git config --global` (and `gh auth setup-git`) writes to `~/.gitconfig`, which stays on each machine, so machine-specific settings like credential helpers never reach the repo.
+The shared git config goes to `~/.config/git/config`, not `~/.gitconfig`. The `config` step creates an empty `~/.gitconfig` if there is none, because git only writes `git config --global` (and `gh auth setup-git`) to `~/.gitconfig` when that file exists. Otherwise it writes to `~/.config/git/config`, which is the repo. `~/.gitconfig` stays on each machine, so machine-specific settings like credential helpers never reach the repo.
 
 Before replacing a file, the script moves it to `~/.machine-setup-backup/<time>/`, keeping its path under your home folder. `agents/install.py` keeps its own backups in `~/.agents-install-backup/`.
 
@@ -81,7 +81,7 @@ The steps for Homebrew formulas, installers, links, agents, nvim, GitHub, T3 Cod
 - a cask list (Ghostty, T3 Code, Rex, fonts) for `os_packages`
 - Rex appearance settings: run `config/rex/defaults.sh` with Rex closed. After changing Rex's appearance, run `config/rex/save-defaults.sh` and commit. Rex keeps these in macOS preferences, so the link to `init.lua` doesn't cover them.
 
-The script runs on macOS's bash 3.2, so stay away from bash 4 features (associative arrays, `mapfile`, `${var,,}`).
+The script runs on macOS's bash 3.2, so stay away from bash 4 features (associative arrays, `mapfile`, `${var,,}`). Under `set -u`, bash 3.2 also treats an empty array as unbound, so only expand `"${arr[@]}"` when the array can't be empty.
 
 ## Known gaps
 

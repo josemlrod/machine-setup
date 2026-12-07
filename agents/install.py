@@ -7,7 +7,7 @@
     ./install.py --agents claude,cursor
 
 Files are symlinked, so editing them edits this repo. Config files shared with
-other tools (settings.json, hooks.json, opencode.jsonc, CLAUDE.md, ~/.zshenv) are merged:
+other tools (settings.json, hooks.json, opencode.json or .jsonc, CLAUDE.md, ~/.zshenv) are merged:
 only this setup's entries are added or removed, and the rest is left alone.
 Anything replaced is first copied to ~/.agents-install-backup/<timestamp>/.
 Review data and per-machine rules live in ~/knowledge/review and are never

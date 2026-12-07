@@ -59,7 +59,7 @@ This machine only, in `~/knowledge/review/`:
 |---|---|---|---|---|
 | Claude Code | `@~/.agents/review/RULES.md` and `@~/knowledge/review/local/rules.md` in `~/.claude/CLAUDE.md` | `env` in `~/.claude/settings.json` | `PreToolUse` on `Bash` | `PostToolUse` on `Edit\|Write\|MultiEdit` |
 | Cursor | `sessionStart` hook `~/.cursor/hooks/review-rules.sh` (reads both rule files) | `~/.zshenv` block, when `CURSOR_AGENT` is set | `beforeShellExecution` in `~/.cursor/hooks.json` | `afterFileEdit` |
-| OpenCode | `instructions` in `~/.config/opencode/opencode.jsonc` | `~/.zshenv` block, when `OPENCODE_SESSION_ID` is set (its bash tool sets it; its terminal panel doesn't) | `~/.config/opencode/plugins/review-gate.js` (`execute.before`) | same plugin (`execute.after`) |
+| OpenCode | `instructions` in `~/.config/opencode/opencode.json` (or `opencode.jsonc`) | `~/.zshenv` block, when `OPENCODE_SESSION_ID` is set (its bash tool sets it; its terminal panel doesn't) | `~/.config/opencode/plugins/review-gate.js` (`execute.before`) | same plugin (`execute.after`) |
 
 Cursor and OpenCode get the git variables only when they run commands with zsh, which reads `~/.zshenv` for every shell.
 

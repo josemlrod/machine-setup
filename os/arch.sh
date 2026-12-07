@@ -56,21 +56,32 @@ os_packages_status() {
   done
 }
 
+# The phone apps reach this machine over Tailscale. SSH goes through Tailscale SSH,
+# not sshd: sshd's defaults accept passwords on every network, and Tailscale SSH
+# only answers on the tailnet and needs no keys. sshd stays off.
+tailscale_ssh_on() {
+  tailscale debug prefs 2>/dev/null | grep -q '"RunSSH": *true'
+}
+
 os_remote() {
-  local svc
-  for svc in sshd tailscaled; do
-    if systemctl is-enabled --quiet "$svc" 2>/dev/null && systemctl is-active --quiet "$svc"; then
-      ok "$svc is enabled and running"
-    else
-      run sudo systemctl enable --now "$svc"
-    fi
-  done
+  if systemctl is-enabled --quiet tailscaled 2>/dev/null && systemctl is-active --quiet tailscaled; then
+    ok "tailscaled is enabled and running"
+  else
+    run sudo systemctl enable --now tailscaled
+  fi
+  if ! tailscale status >/dev/null 2>&1; then
+    info "Tailscale isn't signed in yet. Run: sudo tailscale up --ssh"
+    return 0
+  fi
+  if tailscale_ssh_on; then
+    ok "Tailscale SSH is on"
+  else
+    run sudo tailscale set --ssh
+  fi
 }
 
 os_remote_status() {
-  local svc
-  for svc in sshd tailscaled; do
-    if systemctl is-active --quiet "$svc" 2>/dev/null; then ok "$svc running"; else warn "$svc not running"; fi
-  done
+  if systemctl is-active --quiet tailscaled 2>/dev/null; then ok "tailscaled running"; else warn "tailscaled not running"; fi
   if tailscale status >/dev/null 2>&1; then ok "tailscale signed in"; else warn "tailscale not signed in"; fi
+  if tailscale_ssh_on; then ok "Tailscale SSH on"; else warn "Tailscale SSH off"; fi
 }
