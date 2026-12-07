@@ -40,14 +40,14 @@ If a step fails, the others still run, and the summary names the failed steps to
 
 | Step | What it sets up |
 | --- | --- |
-| `packages` | pacman packages from `packages/arch.txt` (zsh, Ghostty, Nerd Fonts, the ssh client, tailscale), AUR packages from `packages/aur.txt` (T3 Code desktop, Helium), Homebrew, and the formulas in `packages/brew.txt`. Builds `yay` first if it's missing. |
+| `packages` | pacman packages from `packages/arch.txt` (zsh, Ghostty, Nerd Fonts, the ssh client, tailscale), AUR packages from `packages/aur.txt` (Helium), Homebrew, and the formulas in `packages/brew.txt`. Builds `yay` first if it's missing. |
 | `shell` | oh-my-zsh, and zsh as the login shell. |
 | `config` | Every entry in the `links` file. |
 | `languages` | bun and rustup from their installers, `vercel` with pnpm. node, pnpm and yarn come from brew. |
 | `nvim` | Clones [nvim-config](https://github.com/josemlrod/nvim-config) into `~/.config/nvim`. Omarchy's LazyVim config is moved to `~/.machine-setup-backup/` first. |
 | `github` | The `gh dash` and `gh stack` extensions, and `gh auth setup-git`. Skipped until `gh auth login` is done. |
 | `agents` | OpenCode (v2), Claude Code, Codex, Antigravity (`agy`), then `agents/install.py` (review gate, my skills, hooks), then the skills in `skills.txt`. |
-| `t3` | The `t3` CLI. |
+| `t3` | The `t3` CLI, then the T3 Code desktop app. On Omarchy the app comes from `omarchy-install-ai-t3-code` (a self-updating AppImage, themed, with a launcher entry); on plain Arch from the `t3code-bin` AUR package. |
 | `herdr` | The Herdr desktop app and herdr-core (`hc`). |
 | `remote` | Turns on `tailscaled` and Tailscale SSH, so the Herdr phone app can reach the machine over your tailnet. `sshd` stays off: its defaults accept passwords on every network, and Tailscale SSH answers only on the tailnet and needs no keys. The T3 Code phone app doesn't use SSH. It connects through T3 Connect, which needs a sign-in, so the closing list tells you to turn it on. |
 

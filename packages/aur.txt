@@ -1,3 +1,2 @@
 # AUR packages, installed with yay (Omarchy ships it).
-t3code-bin
 helium-browser-bin   # Helium browser, from imputnet's GitHub releases
