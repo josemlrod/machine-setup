@@ -18,10 +18,18 @@ os_packages() {
   local missing
   missing=$(missing_pacman "$REPO/packages/arch.txt" | xargs)
   if [[ -n $missing ]]; then
-    # -Syu: Arch doesn't support installing from a stale package list, so this
-    # also upgrades the system, like `omarchy-update` does.
-    # shellcheck disable=SC2086
-    run sudo pacman -Syu --needed --noconfirm $missing
+    # Arch doesn't support installing from a stale package list, so upgrade the
+    # system first. Omarchy blocks a direct `pacman -Syu` with a pre-transaction
+    # hook, so there the upgrade goes through `omarchy update` and pacman only
+    # installs.
+    if have omarchy-update; then
+      run omarchy-update -y
+      # shellcheck disable=SC2086
+      run sudo pacman -S --needed --noconfirm $missing
+    else
+      # shellcheck disable=SC2086
+      run sudo pacman -Syu --needed --noconfirm $missing
+    fi
   else
     ok "pacman packages"
   fi
