@@ -31,7 +31,13 @@ step_agents() {
     done
     if ((${#missing[@]})); then
       # </dev/null: npx reads stdin, which would swallow the rest of skills.txt.
-      run npx -y skills add "$source" -g -y --skill "${missing[@]}" --agent "${SKILL_AGENTS[@]}" </dev/null
+      # env -u: agent shells set core.hooksPath through GIT_CONFIG_*, and the skills
+      # CLI's git library refuses to clone while it's set. The clone only needs to
+      # download files, so it doesn't need the review gate's hooks.
+      # || warn: one failed source shouldn't stop the rest; the check below names what's missing.
+      run env -u GIT_CONFIG_COUNT -u GIT_CONFIG_KEY_0 -u GIT_CONFIG_VALUE_0 \
+        npx -y skills add "$source" -g -y --skill "${missing[@]}" --agent "${SKILL_AGENTS[@]}" </dev/null ||
+        warn "npx skills add $source failed"
       [[ $DRY_RUN == 1 ]] && continue
       for skill in "${missing[@]}"; do
         [[ -e $HOME/.agents/skills/$skill ]] || gone+=("$source/$skill")
@@ -39,7 +45,7 @@ step_agents() {
     fi
   done < <(read_list "$REPO/skills.txt")
   if ((${#gone[@]})); then
-    fail "these skills didn't install, maybe renamed upstream; update skills.txt: ${gone[*]}"
+    fail "these skills didn't install; see the errors above, or update skills.txt if they were renamed upstream: ${gone[*]}"
   fi
 }
 
