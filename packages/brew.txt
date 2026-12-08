@@ -13,7 +13,7 @@ lazygit
 yazi
 neovim           nvim
 tree-sitter-cli  tree-sitter
-node
+node             npx  # Arch's nodejs package has node but no npm or npx
 pnpm
 yarn
 flyctl
