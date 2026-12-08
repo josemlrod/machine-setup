@@ -85,5 +85,5 @@ The script runs on macOS's bash 3.2, so stay away from bash 4 features (associat
 
 ## Known gaps
 
-- Herdr's `keys.json` isn't in the repo. The Mac's version binds `cmd-` keys, and on Linux Herdr's defaults use `ctrl-shift` and leave `super` to Hyprland. If you change Herdr keys on Linux, add a Linux `keys.json` and a `linux` row in `links`.
+- Herdr's shortcuts come in two files: `config/herdr-app/keys.macos.json` and `config/herdr-app/keys.linux.json`. The `ctrl-f` prefix keys and `ctrl-1..9` for spaces are the same in both. Linux can't use `cmd` and leaves `super` to Hyprland, so it uses these instead: `alt-1..9` for tabs (alt sits where cmd does), `ctrl-alt-arrows` to move between panes and `ctrl-alt-shift-arrows` to swap them, `ctrl-alt-]`/`[` for the next or previous space, and Herdr's Linux defaults (`ctrl-shift-t`, `ctrl-shift-w`, `ctrl-shift-p`, ...) for the rest. Once you edit `keys.json`, Herdr no longer adds new default shortcuts to it, so add new ones to both files yourself.
 - The `gh-dash-*` scripts call the Herdr TUI's `herdr` command (`herdr tab create`, `herdr agent start`). Only the desktop app gets installed, so the gh-dash `C`, `X` and `I` keys fail until the scripts move to `hc` or the TUI gets added (`herdr` in `packages/brew.txt`).

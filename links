@@ -39,5 +39,7 @@ merge  all    config/t3/keybindings.json                ~/.t3/userdata/keybindin
 merge  all    config/herdr-app/settings.json            ~/.config/herdr-app/settings.json
 link   all    config/herdr-app/themes/catppuccin.json   ~/.config/herdr-app/themes/catppuccin.json
 link   all    config/herdr-app/themes/atom-one-dark.json  ~/.config/herdr-app/themes/atom-one-dark.json
+link   linux  config/herdr-app/keys.linux.json          ~/.config/herdr-app/keys.json
+link   macos  config/herdr-app/keys.macos.json          ~/.config/herdr-app/keys.json
 
 link   macos  config/rex/init.lua                       ~/.config/rex/init.lua
